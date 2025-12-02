@@ -15,13 +15,18 @@ namespace App\Exception\Handler;
 use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\ExceptionHandler\ExceptionHandler;
 use Hyperf\HttpMessage\Stream\SwooleStream;
+use Hyperf\Logger\LoggerFactory;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 class AppExceptionHandler extends ExceptionHandler
 {
-    public function __construct(protected StdoutLoggerInterface $logger)
+    protected LoggerInterface $logger;
+
+    public function __construct(protected LoggerFactory $loggerFactory)
     {
+        $this->logger = $loggerFactory->get('log', 'default');
     }
 
     public function handle(Throwable $throwable, ResponseInterface $response)
