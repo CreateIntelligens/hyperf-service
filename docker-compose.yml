@@ -12,9 +12,8 @@ services:
     ports:
       - 9501:9501
     environment:
-      - APP_ENV=dev
+      - APP_ENV=${APP_ENV}
       - SCAN_CACHEABLE=false
-    entrypoint: ["php", "/opt/www/bin/hyperf.php", "start"]
     networks:
       - all-project_aicreate360-network
 networks:

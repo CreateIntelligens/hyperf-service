@@ -13,6 +13,9 @@ ARG SW_VERSION
 ARG COMPOSER_VERSION
 ARG PHP_BUILD_VERSION
 
+ARG APP_ENV=prod
+ENV APP_ENV=${APP_ENV}
+
 ##
 # ---------- env settings ----------
 ##
@@ -66,6 +69,19 @@ WORKDIR /opt/www
 
 COPY . /opt/www
 
-RUN composer install --no-dev -o
+# 安裝依賴
+RUN if [ "$APP_ENV" = "prod" ]; then \
+        composer install --no-dev -o; \
+    else \
+        composer install -o; \
+    fi
 
 EXPOSE 9501
+
+# 單容器 entrypoint
+ENTRYPOINT ["sh", "-c", "\
+if [ \"$APP_ENV\" = \"dev\" ]; then \
+    php /opt/www/bin/hyperf.php server:watch; \
+else \
+    php /opt/www/bin/hyperf.php start; \
+fi"]
