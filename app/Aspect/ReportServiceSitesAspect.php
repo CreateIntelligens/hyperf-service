@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace App\Aspect;
 
 use App\Log;
-use App\Services\ReportService;
 use App\Services\SiteManager;
 use Hyperf\Di\Annotation\Aspect;
-use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\Di\Annotation\Inject;
 use Hyperf\Di\Aop\AbstractAspect;
 use Hyperf\Di\Aop\ProceedingJoinPoint;
-use Hyperf\HttpServer\Contract\RequestInterface;
-use Psr\Container\ContainerInterface;
 
 /**
  * Intercepts all methods of ReportService to fan-out execution across multiple sites.

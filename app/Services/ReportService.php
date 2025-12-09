@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Log;
 use App\Model\BotLog;
 use Hyperf\DbConnection\Db;
 
