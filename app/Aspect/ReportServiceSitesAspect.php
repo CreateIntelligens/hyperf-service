@@ -53,14 +53,10 @@ class ReportServiceSitesAspect extends AbstractAspect
             }
         }
 
-        // 如果沒有找到 BotLog 類型參數，直接執行原方法
-        if ($botlogIndex === null) {
-            Log::get()->warning('ReportServiceSitesAspect: No BotLog parameter found', [
-                'method' => $reflectionMethod->getName(),
-            ]);
+        if ($botlogIndex === null || $arguments[$botlogIndex] instanceof \App\Model\BotLog) {
             return $proceedingJoinPoint->process();
         }
-        
+
         // 3. 遍歷所有啟用的站點
         $sites = $this->siteManager->enabled();
         
@@ -75,9 +71,10 @@ class ReportServiceSitesAspect extends AbstractAspect
             try {
                 // 4. 為每個站點建立新的 BotLog 實例
                 $connectionName = $siteConfig['connection'];
-                $siteBotlog = new \App\Model\BotLog();
-                $siteBotlog->setConnection($connectionName);
-                
+                $siteBotlog = $proceedingJoinPoint
+                    ->getInstance()
+                    ->createBotLogInstance($connectionName);
+
                 // 5. 替換參數陣列中的 BotLog（將 null 替換為實際實例）
                 $siteArguments = $arguments;
                 $siteArguments[$botlogIndex] = $siteBotlog;

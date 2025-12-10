@@ -21,19 +21,20 @@ class ReportController
     {
         $start = $request->input('start_date', null);
         $end = $request->input('end_date', null);
+        $site = $request->input('site', null);
 
         $rs = Parallel([
             // 新加入
-            function () use ($start, $end) {
-                return $this->reportService->getNewFollow($start, $end);
+            function () use ($start, $end, $site) {
+                return $this->reportService->getNewFollow($start, $end, $site);
             },
             // 封鎖
-            function () use ($start, $end) {
-                return $this->reportService->getBlock($start, $end);
+            function () use ($start, $end, $site) {
+                return $this->reportService->getBlock($start, $end, $site);
             },
             // 回鍋
-            function () use ($start, $end) {
-                return $this->reportService->getUnblock($start, $end);
+            function () use ($start, $end, $site) {
+                return $this->reportService->getUnblock($start, $end, $site);
             },
         ]);
 

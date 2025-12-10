@@ -25,10 +25,22 @@ class ReportService
         return [$startDate, $endDate];
     }
 
-    public function getNewFollow(?string $startDate, ?string $endDate)
+    public function createBotLogInstance(string $connectionName): BotLog
+    {
+        if (config("databases.$connectionName", false)) {
+            $botlog = new BotLog();
+            $botlog->setConnection($connectionName);
+            return $botlog;
+        } else {
+            throw new \RuntimeException("Database connection '{$connectionName}' not found in configuration.");
+        }
+    }
+
+    public function getNewFollow(?string $startDate, ?string $endDate, ?string $site = null)
     {
         [$startDate, $endDate] = $this->getDateRange($startDate, $endDate);
-        return $this->_newFollow(null, $startDate, $endDate);
+        $site = is_string($site) ? $this->createBotLogInstance($site) : null;
+        return $this->_newFollow($site, $startDate, $endDate);
     }
 
     public function _newFollow(?BotLog $botlog, string $startDate, string $endDate)
@@ -53,10 +65,11 @@ class ReportService
         ];
     }
 
-    public function getBlock(?string $startDate, ?string $endDate)
+    public function getBlock(?string $startDate, ?string $endDate, ?string $site = null)
     {
         [$startDate, $endDate] = $this->getDateRange($startDate, $endDate);
-        return $this->_block(null, $startDate, $endDate);
+        $site = is_string($site) ? $this->createBotLogInstance($site) : null;
+        return $this->_block($site, $startDate, $endDate);
     }
 
     public function _block(?BotLog $botlog, string $startDate, string $endDate)
@@ -82,10 +95,11 @@ class ReportService
         ];
     }
 
-    public function getUnblock(?string $startDate, ?string $endDate)
+    public function getUnblock(?string $startDate, ?string $endDate, ?string $site = null)
     {
         [$startDate, $endDate] = $this->getDateRange($startDate, $endDate);
-        return $this->_unblock(null, $startDate, $endDate);
+        $site = is_string($site) ? $this->createBotLogInstance($site) : null;
+        return $this->_unblock($site, $startDate, $endDate);
     }
 
     public function _unblock(?BotLog $botlog, string $startDate, string $endDate)
