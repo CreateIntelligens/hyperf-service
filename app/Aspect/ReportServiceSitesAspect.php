@@ -84,6 +84,7 @@ class ReportServiceSitesAspect extends AbstractAspect
 
                 // 7. 調用原始方法（不觸發 Aspect，避免無限遞迴）
                 $result = $proceedingJoinPoint->processOriginalMethod();
+                $result['customer'] = $siteConfig['meta']['label'] ?? $siteCode;
 
                 $results[$siteCode] = $result;
             } catch (\Throwable $e) {

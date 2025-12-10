@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report Dashboard (Multi-block)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      margin: 0;
+      padding: 20px;
+      background: #0b1017;
+      color: #e6edf3;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 20px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    input,
+    select,
+    button {
+      background: #0b1220;
+      border: 1px solid #1f2937;
+      color: #e6edf3;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 260px !important;
+    }
+
+    .legend {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0b1220;
+      border: 1px solid #1f2937;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    a {
+      color: #8ab4ff;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Report Dashboard</h1>
+
+  <div class="toolbar">
+    <label>Start <input type="date" id="start"></label>
+    <label>End <input type="date" id="end"></label>
+    <label style="display: none;">Site
+      <select id="site">
+        <option value="">全部</option>
+      </select>
+    </label>
+    <button id="load">Load</button>
+  </div>
+
+  <div class="card">
+    <h3>每日新增</h3>
+    <div id="tblNew"></div>
+  </div>
+
+  <div class="card">
+    <h3>每日封鎖</h3>
+    <div id="tblBlock"></div>
+  </div>
+
+  <div class="card">
+    <h3>每日回鍋</h3>
+    <div id="tblUnblock"></div>
+  </div>
+
+  <script>
+    const $$ = (s) => document.querySelector(s);
+    const colors = ['#60a5fa', '#f59e0b', '#ef4444', '#10b981', '#a78bfa', '#f472b6', '#22d3ee', '#eab308', '#f97316', '#2dd4bf'];
+
+    function expandKpiMap(kpiObj, siteSel) {
+      const out = [];
+      if (!kpiObj || typeof kpiObj !== 'object') return out;
+      for (const site of Object.keys(kpiObj)) {
+        if (siteSel && site !== siteSel) continue;
+        const block = kpiObj[site] || {};
+        const data = Array.isArray(block.data) ? block.data : [];
+        for (const it of data) {
+          out.push({ site, date: String(it.date || ''), count: Number(it.cnt) || 0 });
+        }
+      }
+      return out;
+    }
+
+    function bySiteFilter(list, site) {
+      if (!Array.isArray(list)) return [];
+      if (!site) return list;
+      return list.filter(x => (x.site || '') + '' === site + '');
+    }
+
+    function groupBySite(arr) {
+      const map = new Map();
+      if (!Array.isArray(arr)) return map;
+      for (const it of arr) {
+        const s = (it.site ?? 'unknown') + ''; const d = (it.date ?? '') + ''; const v = Number(it.count) || 0;
+        if (!map.has(s)) map.set(s, []);
+        if (d) map.get(s).push({ date: d, value: v });
+      }
+      for (const [, list] of map) { list.sort((a, b) => a.date.localeCompare(b.date)); }
+      return map;
+    }
+
+    function uniqueDates(m1, m2, m3) {
+      const set = new Set();
+      for (const m of [m1, m2, m3]) {
+        if (!m || typeof m[Symbol.iterator] !== 'function') continue;
+        for (const [, list] of m) { for (const it of list) { if (it && it.date) set.add(it.date); } }
+      }
+      return Array.from(set).sort();
+    }
+
+    function ensureMapSites(map, sites) {
+      if (!Array.isArray(sites)) return map;
+      for (const s of sites) {
+        if (!map.has(s)) map.set(s, []);
+      }
+      return map;
+    }
+
+    function toDatasets(map, labels) {
+      const ds = []; let i = 0;
+      for (const [site, list] of map) {
+        const c = colors[i % colors.length]; i++;
+        const data = labels.map(d => { const f = list.find(x => x.date === d); return f ? f.value : 0; });
+        ds.push({ label: site, data, borderColor: c, backgroundColor: c + '33', tension: .2 });
+      }
+      return ds;
+    }
+
+    function buildLegend(el, map) {
+      el.innerHTML = ''; let i = 0;
+      for (const [site] of map) { const c = colors[i % colors.length]; i++; const x = document.createElement('span'); x.className = 'badge'; x.innerHTML = `<span class="dot" style="background:${c}"></span>${site}`; el.appendChild(x); }
+    }
+
+    function renderTable(targetEl, map, labels) {
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+      const thead = document.createElement('thead');
+      const trh = document.createElement('tr');
+      trh.innerHTML = '<th style="text-align:left;padding:6px;border-bottom:1px solid #1f2937">Site</th>'
+        + labels.map(d => `<th style="padding:6px;border-bottom:1px solid #1f2937">${d}</th>`).join('');
+      thead.appendChild(trh);
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      for (const [site, list] of map) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style=\"padding:6px;border-bottom:1px solid #1f2937\">${site}</td>`
+          + labels.map(d => {
+            const f = list.find(x => x.date === d);
+            const v = f ? f.value : 0;
+            return `<td style=\"padding:6px;border-bottom:1px solid #1f2937;text-align:right\">${v}</td>`;
+          }).join('');
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      targetEl.innerHTML = '';
+      targetEl.appendChild(table);
+    }
+
+    function render(d, siteSel) {
+      console.log('d', JSON.stringify(d));
+      console.log('siteSel', JSON.stringify(siteSel));
+      const newF = Array.isArray(d.new_follow) ? bySiteFilter(d.new_follow, siteSel) : expandKpiMap(d.new_follow, siteSel);
+      const block = Array.isArray(d.block) ? bySiteFilter(d.block, siteSel) : expandKpiMap(d.block, siteSel);
+      const unbl = Array.isArray(d.unblock) ? bySiteFilter(d.unblock, siteSel) : expandKpiMap(d.unblock, siteSel);
+      const mNew = ensureMapSites(groupBySite(newF), d.sites);
+      const mBlock = ensureMapSites(groupBySite(block), d.sites);
+      const mUnbl = ensureMapSites(groupBySite(unbl), d.sites);
+      const labels = uniqueDates(mNew, mBlock, mUnbl);
+      renderTable($$('#tblNew'), mNew, labels);
+      renderTable($$('#tblBlock'), mBlock, labels);
+      renderTable($$('#tblUnblock'), mUnbl, labels);
+    }
+
+    function normalize(d) {
+      return {
+        start_date: d.start_date || d.startDate || '',
+        end_date: d.end_date || d.endDate || '',
+        sites: d.sites || [],
+        new_follow: d.new_follow || [],
+        block: d.block || [],
+        unblock: d.unblock || [],
+      };
+    }
+
+    async function fetchData() {
+      const start = $$('#start').value; const end = $$('#end').value; const site = $$('#site').value;
+      const base = '/report/index';
+      let api = new URL(base.startsWith('http') ? base : (window.location.origin + base));
+      if (start) api.searchParams.set('start_date', start);
+      if (end) api.searchParams.set('end_date', end);
+      if (site) api.searchParams.set('site', site);
+      console.log('[report] request', { url: api.toString(), start, end, site });
+
+      console.log('[report] fetching api');
+      const resp = await fetch(api.toString(), { headers: { 'Accept': 'application/json' } });
+      console.log('[report] api status', resp.status);
+      if (!resp.ok) throw new Error('api not ok');
+      const json = await resp.json();
+      console.log('[report] api json keys', Object.keys(json || {}));
+      return normalize(json);
+    }
+
+    (async function init() {
+      const today = new Date();
+      const end = today.toISOString().slice(0, 10);
+      const start = new Date(today.getTime() - 6 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+      $$('#start').value = start; $$('#end').value = end;
+
+      const first = await fetchData();
+      // 根據實際資料動態收集站點
+      const sel = $$('#site');
+      const siteSet = new Set([...(first.sites || []),
+        ...((Array.isArray(first.new_follow) ? first.new_follow : [])).map(x => x.site),
+        ...((Array.isArray(first.block) ? first.block : [])).map(x => x.site),
+        ...((Array.isArray(first.unblock) ? first.unblock : [])).map(x => x.site)
+      ].filter(Boolean));
+      for (const s of Array.from(siteSet)) { const opt = document.createElement('option'); opt.value = s; opt.textContent = s; sel.appendChild(opt); }
+
+      render(first, sel.value);
+      $$('#load').addEventListener('click', async () => { const d = await fetchData(); render(d, $$('#site').value); });
+    })();
+  </script>
+</body>
+
+</html>

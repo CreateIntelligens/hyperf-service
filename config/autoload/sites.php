@@ -13,19 +13,27 @@ return [
                 'label' => '銀座白石',
             ],
         ],
-        'vw' => [
-            'connection' => 'vw',
-            'enabled' => env('DB_VW_HOST', '') !== '',
-            'meta' => [
-                'label' => 'vw',
-            ],
-        ],
         'cyi' => [
             'connection' => 'cyi',
             'enabled' => env('DB_CYI_HOST', '') !== '',
             'meta' => [
                 'label' => '嘉義博覽會',
             ],
-        ]
+        ],
+        'feature-dev' => [
+            'connection' => 'feature-dev',
+            'enabled' => env('DB_FEATURE_DEV_HOST', '') !== '',
+            'meta' => [
+                'label' => '功能測試-開發',
+            ],
+        ],
+        'fanpokka' => [
+            'connection' => 'fanpokka',
+            'enabled' => env('DB_FANPOKKA_HOST', '') !== '',
+            'meta' => [
+                'label' => 'Fanpokka',
+            ],
+        ],
+        
     ],
 ];
