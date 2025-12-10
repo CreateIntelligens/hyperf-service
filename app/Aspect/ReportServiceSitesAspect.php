@@ -25,6 +25,8 @@ class ReportServiceSitesAspect extends AbstractAspect
 
     public array $classes = [
         'App\Services\ReportService::_newFollow',
+        'App\Services\ReportService::_block',
+        'App\Services\ReportService::_unblock',
     ];
 
     public function process(ProceedingJoinPoint $proceedingJoinPoint)

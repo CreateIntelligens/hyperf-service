@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Services\ReportService;
+use Hyperf\Coroutine\Parallel;
 use Hyperf\Di\Annotation\Inject;
 use Hyperf\HttpServer\Annotation\AutoController;
 use Hyperf\HttpServer\Contract\RequestInterface;
@@ -18,9 +19,28 @@ class ReportController
 
     public function index(RequestInterface $request, ResponseInterface $response)
     {
-        return $this->reportService->getNewFollow(
-            $request->input('start_date', null),
-            $request->input('end_date', null)
-        );
+        $start = $request->input('start_date', null);
+        $end = $request->input('end_date', null);
+
+        $rs = Parallel([
+            // 新加入
+            function () use ($start, $end) {
+                return $this->reportService->getNewFollow($start, $end);
+            },
+            // 封鎖
+            function () use ($start, $end) {
+                return $this->reportService->getBlock($start, $end);
+            },
+            // 回鍋
+            function () use ($start, $end) {
+                return $this->reportService->getUnblock($start, $end);
+            },
+        ]);
+
+        return $response->json([
+            'new_follow' => $rs[0],
+            'block' => $rs[1],
+            'unblock' => $rs[2],
+        ]);
     }
 }
